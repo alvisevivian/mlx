@@ -393,6 +393,18 @@ struct Sqrt {
   };
 
   complex64_t operator()(complex64_t x) thread {
+    // Avoid inf - inf in the finite-input formula below.
+    if (metal::isinf(x.imag)) {
+      return {inf, x.imag};
+    }
+    if (metal::isinf(x.real)) {
+      if (x.real > 0) {
+        return {
+            inf, metal::isnan(x.imag) ? x.imag : metal::copysign(0.0f, x.imag)};
+      }
+      return {
+          metal::isnan(x.imag) ? x.imag : 0.0f, metal::copysign(inf, x.imag)};
+    }
     if (x.real == 0.0 && x.imag == 0.0) {
       return {0.0, 0.0};
     }

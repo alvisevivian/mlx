@@ -1347,6 +1347,49 @@ class TestOps(mlx_tests.MLXTestCase):
         expected = np.sqrt(a, dtype=np.float32)
         self.assertTrue(np.allclose(result, expected))
 
+    def test_sqrt_complex_infinities(self):
+        inf, nan = float("inf"), float("nan")
+        values = np.array(
+            [
+                complex(real, imag)
+                for real, imag in (
+                    (inf, 1.0),
+                    (inf, -1.0),
+                    (inf, 0.0),
+                    (inf, -0.0),
+                    (-inf, 1.0),
+                    (-inf, -1.0),
+                    (-inf, 0.0),
+                    (-inf, -0.0),
+                    (inf, nan),
+                    (-inf, nan),
+                    (nan, inf),
+                    (nan, -inf),
+                    (inf, inf),
+                    (-inf, -inf),
+                    (1.0, inf),
+                    (1.0, -inf),
+                    (3.0, 4.0),
+                    (-3.0, -4.0),
+                )
+            ],
+            dtype=np.complex64,
+        )
+        expected = np.sqrt(values)
+        result = np.array(mx.sqrt(mx.array(values)))
+        # Compare components separately so NaNs cannot mask an incorrect component.
+        for actual, reference in (
+            (result.real, expected.real),
+            (result.imag, expected.imag),
+        ):
+            np.testing.assert_allclose(
+                actual, reference, rtol=1e-6, atol=0, equal_nan=True
+            )
+            zeros = reference == 0
+            np.testing.assert_array_equal(
+                np.signbit(actual[zeros]), np.signbit(reference[zeros])
+            )
+
     def test_rsqrt(self):
         a = mx.array([0.1, 0.5, 1.0, 10.0])
         result = mx.rsqrt(a)
