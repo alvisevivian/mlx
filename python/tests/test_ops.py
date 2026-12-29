@@ -1669,6 +1669,42 @@ class TestOps(mlx_tests.MLXTestCase):
 
         self.assertTrue(np.allclose(result, expected))
 
+    def test_log1p_complex_nonfinite_and_large(self):
+        inf, nan = float("inf"), float("nan")
+        values = np.array(
+            [
+                complex(inf, nan),
+                complex(-inf, nan),
+                complex(nan, inf),
+                complex(nan, -inf),
+                complex(inf, 1.0),
+                complex(-inf, 1.0),
+                complex(1.0, inf),
+                complex(1.0, -inf),
+                complex(1e20, 1.0),
+                complex(-1e20, 1.0),
+                complex(1e30, 1e30),
+                complex(-1e30, -1e30),
+                complex(3.0, 4.0),
+                complex(1e-6, 1e-6),
+            ],
+            dtype=np.complex64,
+        )
+        if mx.metal.is_available() and mx.default_device() == mx.gpu:
+            # The Metal implementation must not overflow even when |1 + z|
+            # itself exceeds float32's maximum but its logarithm is finite.
+            maximum = np.finfo(np.float32).max
+            values = np.append(values, np.complex64(complex(maximum, maximum)))
+        expected = np.log1p(values.astype(np.complex128)).astype(np.complex64)
+        result = np.array(mx.log1p(mx.array(values)))
+        for actual, reference in (
+            (result.real, expected.real),
+            (result.imag, expected.imag),
+        ):
+            np.testing.assert_allclose(
+                actual, reference, rtol=2e-6, atol=0, equal_nan=True
+            )
+
     def test_sigmoid(self):
         a = mx.array([0.0, 1.0, -1.0, 5.0, -5.0])
         result = mx.sigmoid(a)

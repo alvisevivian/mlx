@@ -349,6 +349,22 @@ inline complex64_t log1p(complex64_t in) {
     return {0.5f * log1p(r), theta};
   } else {
     auto z0 = metal::sqrt((x + 1) * (x + 1) + y * y);
+    if (!metal::isfinite(z0)) {
+      if (metal::isinf(x) || metal::isinf(y)) {
+        return {metal::numeric_limits<float>::infinity(), theta};
+      }
+      if (metal::isinf(z0)) {
+        // Finite inputs can overflow when squared, even though log(|1 + z|)
+        // is representable. Scale before taking the logarithm.
+        float a = metal::fabs(x + 1.0f);
+        float b = metal::fabs(y);
+        float scale = metal::fmax(a, b);
+        float ratio = metal::fmin(a, b) / scale;
+        return {
+            metal::log(scale) + 0.5f * log1p(ratio * ratio),
+            metal::atan2(y / scale, (x + 1.0f) / scale)};
+      }
+    }
     return {metal::log(z0), theta};
   }
 }
